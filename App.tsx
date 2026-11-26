@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View, Alert } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Appointment, DoctorInfo, ScreenName } from './src/types';
+import { Appointment, DoctorInfo, ScreenName, TipoProfissional } from './src/types';
 import { BottomNavigation } from './src/component/BottomNavigation';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
@@ -10,61 +10,107 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { AgendamentoScreen } from './src/screens/AgendamentoScreen';
 import { MeusAgendamentosScreen } from './src/screens/MeusAgendamentosScreen';
 import { PerfilScreen } from './src/screens/PerfilScreen';
-import { criarConsulta } from './src/services/api'; // Importa a função criarConsulta do serviço de API
+import {
+  loginUsuario,
+  cadastrarUsuario,
+  getConsultasUsuario,
+  criarConsulta,
+  reagendarConsultaApi,
+  cancelarConsultaApi,
+} from './src/services/api';
 
 export default function App() {
   const [currentScreen, setCurrentScreen] = useState<ScreenName>('Splash');
-
-  // Estado para guardar a foto de perfil globalmente no App
   const [profileImage, setProfileImage] = useState<string | null>(null);
 
-  // Estados dinâmicos
-  const [userId, setUserId] = useState('123e4567-e89b-12d3-a456-426614174000');
-  const [userName, setUserName] = useState('Marcelo Ferreira');
-  const [userEmail, setUserEmail] = useState('Marc99@yahoo.com.br');
+  const [userId, setUserId] = useState<string>('');
+  const [userName, setUserName] = useState<string>('Paciente');
+  const [userEmail, setUserEmail] = useState<string>('');
+
   const [inputName, setInputName] = useState('');
   const [inputEmail, setInputEmail] = useState('');
+  const [inputPassword, setInputPassword] = useState('');
 
-  const [appointments, setAppointments] = useState<Appointment[]>([
-    {
-      id: '1',
-      doctor: 'Dr. Pedro Souza',
-      type: 'Médico',
-      clinic: 'Clínica Santo Antônio',
-      date: '25/09/2026',
-      time: '14:30',
-      price: 'R$ 250,00'
-    },
-    {
-      id: '2',
-      doctor: 'Dra. Maria',
-      type: 'Veterinário',
-      clinic: 'Clínica AniVet',
-      date: '16/10/2026',
-      time: '15:30',
-      price: 'R$ 170,00'
-    }
-  ]);
-
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [selectedDoctor, setSelectedDoctor] = useState<DoctorInfo>({
-    name: 'Dr. Pedro Souza',
-    clinic: 'Clínica Santo Antônio',
-    price: 'R$ 250,00',
-    type: 'Médico'
+    id: '',
+    name: '',
+    clinic: '',
+    price: 'R$ 0,00',
+    type: 'Médico',
   });
   const [selectedTime, setSelectedTime] = useState('14:30');
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  // Ações
-  const handleLogin = () => {
-    if (inputEmail) setUserEmail(inputEmail);
-    setCurrentScreen('Home');
+  const formatarConsultasApi = (rows: any[]): Appointment[] => {
+    return rows.map((row) => {
+      const dt = new Date(row.data_hora);
+      const dia = String(dt.getDate()).padStart(2, '0');
+      const mes = String(dt.getMonth() + 1).padStart(2, '0');
+      const ano = dt.getFullYear();
+      const hora = String(dt.getHours()).padStart(2, '0');
+      const min = String(dt.getMinutes()).padStart(2, '0');
+
+      const tipo: TipoProfissional =
+        row.especialidade && String(row.especialidade).toLowerCase().includes('veterin')
+          ? 'Veterinário'
+          : 'Médico';
+
+      return {
+        id: row.id,
+        medicoId: row.medico_id,
+        doctor: row.medico_nome || 'Profissional',
+        type: tipo,
+        clinic: row.especialidade || 'Clínica',
+        date: `${dia}/${mes}/${ano}`,
+        time: `${hora}:${min}`,
+        price: `R$ ${Number(row.valor_consulta || 0).toFixed(2).replace('.', ',')}`,
+        status: row.status,
+      };
+    });
   };
 
-  const handleRegister = () => {
-    if (inputName) setUserName(inputName);
-    if (inputEmail) setUserEmail(inputEmail);
-    setCurrentScreen('Home');
+  const carregarConsultas = async (idUsuario: string) => {
+    if (!idUsuario) return;
+    const dados = await getConsultasUsuario(idUsuario);
+    setAppointments(formatarConsultasApi(dados));
+  };
+
+  const handleLogin = async () => {
+    if (!inputEmail.trim() || !inputPassword.trim()) {
+      Alert.alert('Atenção', 'Preencha e-mail e senha.');
+      return;
+    }
+    try {
+      const usuario = await loginUsuario(inputEmail.trim(), inputPassword);
+      setUserId(usuario.id);
+      setUserName(usuario.nome);
+      setUserEmail(usuario.email);
+      setInputPassword('');
+      await carregarConsultas(usuario.id);
+      setCurrentScreen('Home');
+    } catch (error: any) {
+      Alert.alert('Erro no login', error.message || 'Credenciais inválidas.');
+    }
+  };
+
+  const handleRegister = async () => {
+    if (!inputName.trim() || !inputEmail.trim() || !inputPassword.trim()) {
+      Alert.alert('Atenção', 'Preencha nome, e-mail e senha.');
+      return;
+    }
+    try {
+      const usuario = await cadastrarUsuario(inputName.trim(), inputEmail.trim(), inputPassword);
+      setUserId(usuario.id);
+      setUserName(usuario.nome);
+      setUserEmail(usuario.email);
+      setInputPassword('');
+      await carregarConsultas(usuario.id);
+      Alert.alert('Sucesso', 'Conta criada com sucesso!');
+      setCurrentScreen('Home');
+    } catch (error: any) {
+      Alert.alert('Erro no cadastro', error.message || 'Não foi possível cadastrar.');
+    }
   };
 
   const handleConfirmBooking = async () => {
@@ -72,46 +118,67 @@ export default function App() {
       Alert.alert('Atenção', 'Selecione um horário antes de confirmar.');
       return;
     }
+    if (!userId) {
+      Alert.alert('Atenção', 'Faça login para agendar uma consulta.');
+      setCurrentScreen('Login');
+      return;
+    }
 
     try {
       if (editingId) {
-        setAppointments(prev => prev.map(item => item.id === editingId ? { ...item, time: selectedTime } : item));
+        const atual = appointments.find((a) => a.id === editingId);
+        const [dia, mes, ano] = (atual?.date || '28/10/2026').split('/');
+        const novaDataHora = `${ano}-${mes}-${dia}T${selectedTime}:00`;
+
+        await reagendarConsultaApi(editingId, novaDataHora);
         setEditingId(null);
+        await carregarConsultas(userId);
+        Alert.alert('Sucesso', 'Horário atualizado com sucesso!');
+        setCurrentScreen('MeusAgendamentos');
       } else {
+        if (!selectedDoctor.id) {
+          Alert.alert('Atenção', 'Selecione um médico válido na tela inicial.');
+          return;
+        }
+        const dataHoraIso = `2026-11-26T${selectedTime}:00`;
         await criarConsulta({
           usuario_id: userId,
-          medico_id: (selectedDoctor as any).id || userId,
-          data_hora: `2026-10-28T${selectedTime}:00`,
-          observacoes: 'Agendamento feito via App React Native'
+          medico_id: selectedDoctor.id,
+          data_hora: dataHoraIso,
+          observacoes: 'Agendamento feito via App React Native',
         });
-
-        const newApp: Appointment = {
-          id: Date.now().toString(),
-          doctor: selectedDoctor.name,
-          type: selectedDoctor.type,
-          clinic: selectedDoctor.clinic,
-          date: '28/10/2026',
-          time: selectedTime,
-          price: selectedDoctor.price
-        };
-        setAppointments(prev => [newApp, ...prev]);
+        await carregarConsultas(userId);
         Alert.alert('Sucesso', 'Consulta agendada com sucesso!');
+        setCurrentScreen('MeusAgendamentos');
       }
-      setCurrentScreen('MeusAgendamentos');
-    } catch (error) {
-      Alert.alert('Erro', 'Não foi possível concluir o agendamento no servidor.');
+    } catch (error: any) {
+      Alert.alert('Erro', error.message || 'Não foi possível concluir o agendamento no servidor.');
     }
   };
 
   const handleStartReschedule = (item: Appointment) => {
     setEditingId(item.id);
-    setSelectedDoctor({ name: item.doctor, clinic: item.clinic, price: item.price, type: item.type });
+    setSelectedDoctor({
+      id: item.medicoId || '',
+      name: item.doctor,
+      clinic: item.clinic,
+      price: item.price,
+      type: item.type,
+    });
     setSelectedTime(item.time);
     setCurrentScreen('Agendamento');
   };
 
-  const handleDeleteAppointment = (id: string) => {
-    setAppointments(prev => prev.filter(item => item.id !== id));
+  const handleDeleteAppointment = async (id: string) => {
+    try {
+      await cancelarConsultaApi(id);
+      if (userId) {
+        await carregarConsultas(userId);
+      }
+      Alert.alert('Consulta Cancelada', 'A consulta foi movida para o histórico.');
+    } catch (error: any) {
+      Alert.alert('Erro', error.message || 'Não foi possível cancelar a consulta.');
+    }
   };
 
   const showBottomNav = ['Home', 'Agendamento', 'MeusAgendamentos', 'Perfil'].includes(currentScreen);
@@ -121,18 +188,65 @@ export default function App() {
       <SafeAreaView style={styles.container}>
         <View style={styles.mainWrapper}>
           {currentScreen === 'Splash' && <SplashScreen setCurrentScreen={setCurrentScreen} />}
-          {currentScreen === 'Login' && <LoginScreen inputEmail={inputEmail} setInputEmail={setInputEmail} handleLogin={handleLogin} setCurrentScreen={setCurrentScreen} />}
-          {currentScreen === 'Cadastro' && <CadastroScreen inputName={inputName} setInputName={setInputName} inputEmail={inputEmail} setInputEmail={setInputEmail} handleRegister={handleRegister} setCurrentScreen={setCurrentScreen} />}
-          {currentScreen === 'Home' && <HomeScreen userName={userName} setSelectedDoctor={setSelectedDoctor} setEditingId={setEditingId} setCurrentScreen={setCurrentScreen} />}
-          {currentScreen === 'Agendamento' && <AgendamentoScreen editingId={editingId} selectedDoctor={selectedDoctor} selectedTime={selectedTime} setSelectedTime={setSelectedTime} handleConfirmBooking={handleConfirmBooking} setCurrentScreen={setCurrentScreen} />}
-          {currentScreen === 'MeusAgendamentos' && <MeusAgendamentosScreen appointments={appointments} handleStartReschedule={handleStartReschedule} handleDeleteAppointment={handleDeleteAppointment} setCurrentScreen={setCurrentScreen} />}
-          
-          {/* PerfilScreen atualizada com as props da imagem */}
+
+          {currentScreen === 'Login' && (
+            <LoginScreen
+              inputEmail={inputEmail}
+              setInputEmail={setInputEmail}
+              inputPassword={inputPassword}
+              setInputPassword={setInputPassword}
+              handleLogin={handleLogin}
+              setCurrentScreen={setCurrentScreen}
+            />
+          )}
+
+          {currentScreen === 'Cadastro' && (
+            <CadastroScreen
+              inputName={inputName}
+              setInputName={setInputName}
+              inputEmail={inputEmail}
+              setInputEmail={setInputEmail}
+              inputPassword={inputPassword}
+              setInputPassword={setInputPassword}
+              handleRegister={handleRegister}
+              setCurrentScreen={setCurrentScreen}
+            />
+          )}
+
+          {currentScreen === 'Home' && (
+            <HomeScreen
+              userName={userName}
+              setSelectedDoctor={setSelectedDoctor}
+              setEditingId={setEditingId}
+              setCurrentScreen={setCurrentScreen}
+            />
+          )}
+
+          {currentScreen === 'Agendamento' && (
+            <AgendamentoScreen
+              editingId={editingId}
+              selectedDoctor={selectedDoctor}
+              selectedTime={selectedTime}
+              setSelectedTime={setSelectedTime}
+              handleConfirmBooking={handleConfirmBooking}
+              setCurrentScreen={setCurrentScreen}
+            />
+          )}
+
+          {currentScreen === 'MeusAgendamentos' && (
+            <MeusAgendamentosScreen
+              appointments={appointments}
+              handleStartReschedule={handleStartReschedule}
+              handleDeleteAppointment={handleDeleteAppointment}
+              setCurrentScreen={setCurrentScreen}
+            />
+          )}
+
           {currentScreen === 'Perfil' && (
-            <PerfilScreen 
-              userName={userName} 
-              userEmail={userEmail} 
-              setCurrentScreen={setCurrentScreen} 
+            <PerfilScreen
+              userName={userName}
+              userEmail={userEmail}
+              setCurrentScreen={setCurrentScreen}
               profileImage={profileImage}
               setProfileImage={setProfileImage}
             />
@@ -140,11 +254,11 @@ export default function App() {
         </View>
 
         {showBottomNav && (
-          <BottomNavigation 
-            currentScreen={currentScreen} 
-            setCurrentScreen={setCurrentScreen} 
-            appointmentsCount={appointments.length} 
-            setEditingId={setEditingId} 
+          <BottomNavigation
+            currentScreen={currentScreen}
+            setCurrentScreen={setCurrentScreen}
+            appointmentsCount={appointments.length}
+            setEditingId={setEditingId}
           />
         )}
       </SafeAreaView>
