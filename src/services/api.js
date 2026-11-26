@@ -1,5 +1,5 @@
 // Exemplo de configuração do endereço base
-const API_URL = 'http://192.168.1.108:3000/api'; // Ajusta para o teu IP local ou emulador
+const API_URL = 'http://10.100.181.205:3000/api'; // Ajusta para o teu IP local ou emulador
 
 // Exemplo 1: Fazer Login (UC01)
 async function fazerLogin(email, senha) {
