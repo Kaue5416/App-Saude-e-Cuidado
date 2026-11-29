@@ -332,6 +332,54 @@ app.put('/api/consultas/:id/reagendar', autenticarToken, async (req, res) => {
   }
 });
 
+// Concluir consulta (somente o médico responsável)
+app.patch('/api/consultas/:id/concluir', autenticarToken, autorizarPerfil('MEDICO'), async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Verifica se a consulta pertence ao médico autenticado
+    const consulta = await pool.query(
+      `SELECT c.id, c.status
+       FROM consultas c
+       JOIN medicos m ON m.id = c.medico_id
+       WHERE c.id = $1
+       AND m.usuario_id = $2`,
+      [id, req.usuario.id]
+    );
+
+    if (consulta.rows.length === 0) {
+      return res.status(404).json({
+        error: 'Consulta não encontrada para este médico.'
+      });
+    }
+
+    if (['CANCELADO', 'CONCLUIDO'].includes(consulta.rows[0].status)) {
+      return res.status(400).json({
+        error: 'Esta consulta não pode ser concluída.'
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE consultas
+       SET status = 'CONCLUIDO'
+       WHERE id = $1
+       RETURNING *`,
+      [id]
+    );
+
+    return res.json({
+      message: 'Consulta concluída com sucesso.',
+      consulta: result.rows[0]
+    });
+
+  } catch (err) {
+    console.error('Erro ao concluir consulta:', err);
+    return res.status(500).json({
+      error: 'Erro ao concluir consulta.'
+    });
+  }
+});
+
 // 6. UC06 - Cancelar Consulta
 app.delete('/api/consultas/:id', autenticarToken, async (req, res) => {
   try {
