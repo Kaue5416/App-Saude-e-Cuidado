@@ -255,6 +255,7 @@ app.get(
   }
 );
 
+
 app.get(
   '/api/medicos/perfil',
   autenticarToken,
@@ -608,7 +609,6 @@ app.post(
     });
   }
 });
-
 
 app.post(
   '/api/prontuarios',
