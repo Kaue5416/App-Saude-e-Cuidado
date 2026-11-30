@@ -187,3 +187,23 @@ export async function getPerfilUsuario() {
 
   return data;
 }
+
+export async function getHistoricoConsulta(consultaId: string) {
+  const headers = await getAuthHeaders();
+
+  const resposta = await fetch(
+    `${API_URL}/consultas/${consultaId}/historico`,
+    {
+      method: 'GET',
+      headers,
+    }
+  );
+
+  const dados = await resposta.json();
+
+  if (!resposta.ok) {
+    throw new Error(dados.error || 'Erro ao buscar histórico');
+  }
+
+  return dados;
+}
