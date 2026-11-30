@@ -694,6 +694,7 @@ app.put('/api/usuarios/:id', autenticarToken, async (req, res) => {
 });
 
 // 8. UC09 - Listar Consultas do Usuário
+
 app.get('/api/consultas/usuario/:usuario_id', autenticarToken, async (req, res) => {
   try {
     const { usuario_id } = req.params;
@@ -709,10 +710,7 @@ app.get('/api/consultas/usuario/:usuario_id', autenticarToken, async (req, res) 
           c.id,
           c.usuario_id,
           c.medico_id,
-          TO_TIMESTAMP(
-            c.data_consulta || ' ' || c.hora_consulta,
-            'YYYY-MM-DD HH24:MI'
-          ) AS data_hora,
+          c.data_hora,
           c.status,
           c.observacoes,
           m.nome AS medico_nome,
@@ -723,7 +721,7 @@ app.get('/api/consultas/usuario/:usuario_id', autenticarToken, async (req, res) 
        FROM consultas c
        INNER JOIN medicos m ON c.medico_id = m.id
        WHERE c.usuario_id = $1
-       ORDER BY data_hora DESC`,
+       ORDER BY c.data_hora DESC`,
       [usuario_id]
     );
 
