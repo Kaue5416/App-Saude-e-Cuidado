@@ -28,7 +28,6 @@ O aplicativo também disponibiliza gerenciamento de perfil, incluindo seleção 
 - **Back-end:** Node.js e Express.
 - **Bibliotecas do back-end:** `cors`, `dotenv`, `jsonwebtoken`, `bcryptjs` e `pg`.
 - **Banco de dados:** PostgreSQL, hospedado no Neon.
-- **Build e publicação:** Expo Application Services (EAS Build).
 
 ## Banco de Dados
 
