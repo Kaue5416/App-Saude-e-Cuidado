@@ -255,6 +255,48 @@ app.get(
   }
 );
 
+
+app.get(
+  '/api/medicos/perfil',
+  autenticarToken,
+  autorizarPerfil('MEDICO'),
+  async (req, res) => {
+    try {
+      const result = await pool.query(
+        `SELECT
+            m.id,
+            m.nome,
+            m.especialidade,
+            m.tipo,
+            m.clinica,
+            m.registro_profissional,
+            m.valor_consulta,
+            u.email,
+            u.telefone,
+            u.foto_url
+         FROM medicos m
+         JOIN usuarios u ON m.usuario_id = u.id
+         WHERE m.usuario_id = $1`,
+        [req.usuario.id]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          error: 'Perfil do médico não encontrado.'
+        });
+      }
+
+      return res.json(result.rows[0]);
+    } catch (error) {
+      console.error('Erro ao buscar perfil do médico:', error);
+
+      return res.status(500).json({
+        error: 'Erro ao buscar perfil do médico.'
+      });
+    }
+  }
+);
+
 // 3. UC03 - Obter Horários Ocupados de um Médico em um Dia (YYYY-MM-DD)
 app.get('/api/medicos/:medico_id/horarios', async (req, res) => {
   try {
