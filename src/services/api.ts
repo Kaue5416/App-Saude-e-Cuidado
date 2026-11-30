@@ -1,4 +1,14 @@
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.100.181.205:3000/api';
+const API_URL = 'http://10.30.233.205:3000/api'; //trocar o ip
+import { obterToken } from './authStorage';
+
+async function getAuthHeaders() {
+  const token = await obterToken();
+
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+  };
+}
 
 export async function loginUsuario(email: string, senha: string) {
   const res = await fetch(`${API_URL}/usuarios/login`, {
@@ -39,8 +49,14 @@ export async function getMedicos(especialidade?: string) {
 
 export async function getConsultasUsuario(usuarioId: string) {
   try {
-    const res = await fetch(`${API_URL}/consultas/usuario/${usuarioId}`);
+    const headers = await getAuthHeaders();
+
+    const res = await fetch(`${API_URL}/consultas/usuario/${usuarioId}`, {
+      headers,
+    });
+
     if (!res.ok) throw new Error('Erro ao buscar consultas');
+
     return await res.json();
   } catch (error) {
     console.error('Erro ao buscar consultas:', error);
@@ -54,32 +70,120 @@ export async function criarConsulta(dados: {
   data_hora: string;
   observacoes?: string;
 }) {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/consultas`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(dados),
   });
+
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Erro ao criar agendamento');
+
+  if (!res.ok) {
+    throw new Error(data.error || 'Erro ao criar agendamento');
+  }
+
   return data;
 }
 
 export async function reagendarConsultaApi(id: string, novaDataHora: string) {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/consultas/${id}/reagendar`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({ nova_data_hora: novaDataHora }),
   });
+
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Erro ao reagendar consulta');
+
+  if (!res.ok) {
+    throw new Error(data.error || 'Erro ao reagendar consulta');
+  }
+
   return data;
 }
 
 export async function cancelarConsultaApi(id: string) {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/consultas/${id}`, {
     method: 'DELETE',
+    headers,
   });
+
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Erro ao cancelar consulta');
+
+  if (!res.ok) {
+    throw new Error(data.error || 'Erro ao cancelar consulta');
+  }
+
+  return data;
+}
+
+export async function getConsultasMedico() {
+  const headers = await getAuthHeaders();
+
+  const res = await fetch(`${API_URL}/medicos/minhas-consultas`, {
+    headers,
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.error || 'Erro ao buscar consultas do médico');
+  }
+
+  return data;
+}
+
+export async function getPerfilMedico() {
+  const headers = await getAuthHeaders();
+
+  const res = await fetch(`${API_URL}/medicos/perfil`, {
+    headers,
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.error || 'Erro ao buscar perfil do médico');
+  }
+
+  return data;
+}
+
+export async function concluirConsulta(consultaId: string) {
+  const headers = await getAuthHeaders();
+
+  const res = await fetch(`${API_URL}/consultas/${consultaId}/concluir`, {
+    method: 'PATCH',
+    headers,
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.error || 'Erro ao concluir consulta');
+  }
+
+  return data;
+}
+
+export async function getPerfilUsuario() {
+  const headers = await getAuthHeaders();
+
+  const res = await fetch(`${API_URL}/usuarios/perfil`, {
+    method: 'GET',
+    headers,
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.error || 'Erro ao recuperar sessão do usuário.');
+  }
+
   return data;
 }

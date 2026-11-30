@@ -9,6 +9,7 @@ interface Props {
   setCurrentScreen: (screen: ScreenName) => void;
   profileImage: string | null;
   setProfileImage: (uri: string | null) => void;
+  handleLogout: () => void;
 }
 
 export const PerfilScreen: React.FC<Props> = ({
@@ -17,6 +18,7 @@ export const PerfilScreen: React.FC<Props> = ({
   setCurrentScreen,
   profileImage,
   setProfileImage,
+  handleLogout,
 }) => {
   const pickImage = async () => {
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -26,7 +28,29 @@ export const PerfilScreen: React.FC<Props> = ({
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 1,
+    });
+
+    if (!result.canceled && result.assets.length > 0) {
+      setProfileImage(result.assets[0].uri);
+    }
+  };
+
+    const takePhoto = async () => {
+    const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+
+    if (!permissionResult.granted) {
+      Alert.alert(
+        'Permissão necessária',
+        'Você precisa permitir o acesso à câmera.'
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
       aspect: [1, 1],
       quality: 1,
@@ -42,9 +66,26 @@ export const PerfilScreen: React.FC<Props> = ({
       <Text style={styles.pageTitle}>Meu Perfil</Text>
 
       <View style={styles.profileBox}>
-        <TouchableOpacity onPress={pickImage} activeOpacity={0.8}>
+        <TouchableOpacity
+          onPress={() => {
+            Alert.alert(
+              'Alterar foto de perfil',
+              'Escolha uma opção:',
+              [
+                { text: 'Câmera', onPress: takePhoto },
+                { text: 'Galeria', onPress: pickImage },
+                { text: 'Cancelar', style: 'cancel' },
+              ]
+            );
+          }}
+          activeOpacity={0.8}
+          style={styles.avatarContainer}
+        >
           {profileImage ? (
-            <Image source={{ uri: profileImage }} style={styles.avatarImage} />
+            <Image
+              source={{ uri: profileImage }}
+              style={styles.avatarImage}
+            />
           ) : (
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>
@@ -63,7 +104,7 @@ export const PerfilScreen: React.FC<Props> = ({
         <Text style={styles.profileEmail}>{userEmail}</Text>
       </View>
 
-      <TouchableOpacity style={styles.dangerButton} onPress={() => setCurrentScreen('Login')}>
+      <TouchableOpacity style={styles.dangerButton} onPress={handleLogout}>
         <Text style={styles.buttonText}>Sair da Conta</Text>
       </TouchableOpacity>
     </ScrollView>
@@ -104,4 +145,10 @@ const styles = StyleSheet.create({
     marginTop: 30,
   },
   buttonText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 16 },
+
+    avatarContainer: {
+    width: 70,
+    height: 70,
+    marginBottom: 5,
+  },
 });

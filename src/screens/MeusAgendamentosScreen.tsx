@@ -6,6 +6,7 @@ interface Props {
   appointments: Appointment[];
   handleStartReschedule: (item: Appointment) => void;
   handleDeleteAppointment: (id: string) => void;
+  handleStartEvaluation: (item: Appointment) => void;
   setCurrentScreen: (screen: ScreenName) => void;
 }
 
@@ -13,6 +14,7 @@ export const MeusAgendamentosScreen: React.FC<Props> = ({
   appointments,
   handleStartReschedule,
   handleDeleteAppointment,
+  handleStartEvaluation,
   setCurrentScreen,
 }) => {
   const [activeTab, setActiveTab] = useState<'ativas' | 'historico'>('ativas');
@@ -77,7 +79,8 @@ export const MeusAgendamentosScreen: React.FC<Props> = ({
         </View>
       ) : (
         listaAtual.map((item) => {
-          const isCancelado = item.status === 'CANCELADO' || item.date === '01/01/2020';
+          const isCancelado = item.status === 'CANCELADO';
+          const isConcluido = item.status === 'CONCLUIDO';
 
           return (
             <View key={item.id} style={styles.appointmentCard}>
@@ -96,8 +99,10 @@ export const MeusAgendamentosScreen: React.FC<Props> = ({
                       ? '• Reagendado'
                       : '• Confirmado'
                     : isCancelado
-                    ? '✕ Cancelado'
-                    : '✓ Concluído'}
+                      ? '✕ Cancelado'
+                      : isConcluido
+                      ? '✓ Concluído'
+                      : '• Consulta anterior'}
                 </Text>
 
                 <Text style={item.type === 'Veterinário' ? styles.badgeVet : styles.badgeMedical}>
@@ -111,6 +116,17 @@ export const MeusAgendamentosScreen: React.FC<Props> = ({
                 {item.date} às <Text style={styles.boldText}>{item.time}</Text>
               </Text>
               <Text style={styles.cardPrice}>Valor: {item.price}</Text>
+
+              {item.status === 'CONCLUIDO' && (
+                <TouchableOpacity
+                  style={styles.evaluateButton}
+                  onPress={() => handleStartEvaluation(item)}
+                >
+                  <Text style={styles.evaluateButtonText}>
+                    Avaliar profissional
+                  </Text>
+                </TouchableOpacity>
+              )}
 
               {activeTab === 'ativas' && (
                 <View style={styles.actionRow}>
@@ -216,4 +232,33 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   actionTextDanger: { color: '#D32F2F', fontWeight: 'bold', fontSize: 13 },
+
+    evaluateButton: {
+    backgroundColor: '#00897B',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+
+  evaluateButtonText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+
+  completeButton: {
+    backgroundColor: '#2E7D32',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+
+  completeButtonText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+
 });

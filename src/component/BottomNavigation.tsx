@@ -42,7 +42,24 @@ export const BottomNavigation: React.FC<Props> = ({
       </Text>
     </TouchableOpacity>
 
-    <TouchableOpacity style={styles.navButton} onPress={() => setCurrentScreen('Perfil')}>
+    <TouchableOpacity
+      style={styles.navButton}
+      onPress={() => setCurrentScreen('Notificacoes')}
+    >
+      <Text
+        style={[
+          styles.navText,
+          currentScreen === 'Notificacoes' && styles.navTextActive,
+        ]}
+      >
+        Notificações
+      </Text>
+    </TouchableOpacity>
+
+    <TouchableOpacity
+      style={styles.navButton}
+      onPress={() => setCurrentScreen('Perfil')}
+    >
       <Text style={[styles.navText, currentScreen === 'Perfil' && styles.navTextActive]}>
         Perfil
       </Text>

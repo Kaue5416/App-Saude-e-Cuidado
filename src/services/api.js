@@ -1,5 +1,5 @@
 // Exemplo de configuração do endereço base
-const API_URL = 'https://sc-saude-consulta-api.onrender.com/api';
+const API_URL = 'http://10.30.233.205:3000/api'; //trocar o ip
 
 // Exemplo 1: Fazer Login (UC01)
 async function fazerLogin(email, senha) {
