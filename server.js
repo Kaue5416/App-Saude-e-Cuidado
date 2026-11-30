@@ -427,14 +427,21 @@ app.put('/api/consultas/:id/reagendar', autenticarToken, async (req, res) => {
     const { id } = req.params;
     const { nova_data_hora } = req.body;
 
+    if (!nova_data_hora) {
+      return res.status(400).json({
+        error: 'A nova data e horário são obrigatórios.'
+      });
+    }
+
     client = await pool.connect();
     await client.query('BEGIN');
 
     // Verifica se a consulta pertence ao usuário autenticado
     const consulta = await client.query(
-      `SELECT id, usuario_id
+      `SELECT id, usuario_id, data_hora
        FROM consultas
-       WHERE id = $1 AND usuario_id = $2`,
+       WHERE id = $1 AND usuario_id = $2
+       FOR UPDATE`,
       [id, req.usuario.id]
     );
 
@@ -446,6 +453,26 @@ app.put('/api/consultas/:id/reagendar', autenticarToken, async (req, res) => {
       });
     }
 
+    // Registra a alteração no histórico
+    await client.query(
+      `INSERT INTO historico_consultas (
+          consulta_id,
+          usuario_id,
+          data_hora_anterior,
+          data_hora_nova,
+          tipo_alteracao
+       )
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        id,
+        req.usuario.id,
+        consulta.rows[0].data_hora,
+        nova_data_hora,
+        'REAGENDAMENTO'
+      ]
+    );
+
+    // Atualiza a consulta
     const result = await client.query(
       `UPDATE consultas
        SET data_hora = $1, status = 'REAGENDADO'
@@ -454,15 +481,7 @@ app.put('/api/consultas/:id/reagendar', autenticarToken, async (req, res) => {
       [nova_data_hora, id]
     );
 
-    if (result.rows.length === 0) {
-      await client.query('ROLLBACK');
-
-      return res.status(404).json({
-        error: 'Consulta não encontrada'
-      });
-    }
-
-    // Cria uma notificação automática para o paciente
+    // Cria uma notificação para o paciente
     await client.query(
       `INSERT INTO notificacoes (usuario_id, titulo, mensagem)
        VALUES ($1, $2, $3)`,
@@ -487,6 +506,13 @@ app.put('/api/consultas/:id/reagendar', autenticarToken, async (req, res) => {
     }
 
     console.error('Erro ao reagendar consulta:', err);
+
+    if (err.code === '23505') {
+      return res.status(409).json({
+        error: 'Este horário já está ocupado para o médico.'
+      });
+    }
+
     return res.status(500).json({
       error: 'Erro ao reagendar consulta'
     });
@@ -732,6 +758,38 @@ app.get('/api/consultas/usuario/:usuario_id', autenticarToken, async (req, res) 
 
     return res.status(500).json({
       error: 'Erro ao buscar consultas'
+    });
+  }
+});
+
+// Consultar histórico de reagendamentos
+app.get('/api/consultas/:id/historico', autenticarToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await pool.query(
+      `SELECT
+          h.id,
+          h.consulta_id,
+          h.data_hora_anterior,
+          h.data_hora_nova,
+          h.tipo_alteracao,
+          h.criado_em
+       FROM historico_consultas h
+       INNER JOIN consultas c ON h.consulta_id = c.id
+       WHERE h.consulta_id = $1
+       AND c.usuario_id = $2
+       ORDER BY h.criado_em DESC`,
+      [id, req.usuario.id]
+    );
+
+    return res.json(result.rows);
+
+  } catch (erro) {
+    console.error('Erro ao consultar histórico:', erro);
+
+    return res.status(500).json({
+      error: 'Erro ao consultar histórico'
     });
   }
 });
