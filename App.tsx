@@ -39,6 +39,7 @@ import {
   criarConsulta,
   reagendarConsultaApi,
   cancelarConsultaApi,
+  getHistoricoConsulta,
 } from './src/services/api';
 
 export default function App() {
@@ -279,6 +280,32 @@ export default function App() {
     }
   };
 
+// Consulta o histórico de reagendamentos.
+const handleViewHistory = async (consultaId: string) => {
+  try {
+    const historico = await getHistoricoConsulta(consultaId);
+
+    if (historico.length === 0) {
+      Alert.alert('Histórico', 'Não existem alterações registradas.');
+      return;
+    }
+
+    const mensagem = historico.map((item: any) => {
+      const anterior = new Date(item.data_hora_anterior).toLocaleString('pt-BR');
+      const nova = new Date(item.data_hora_nova).toLocaleString('pt-BR');
+
+      return `Data anterior: ${anterior}\nNova data: ${nova}\nTipo: ${item.tipo_alteracao}`;
+    }).join('\n\n');
+
+    Alert.alert('Histórico da consulta', mensagem);
+
+  } catch (error: any) {
+    Alert.alert(
+      'Erro',
+      error.message || 'Não foi possível consultar o histórico.'
+    );
+  }
+};
   // Inicia o processo de avaliação de uma consulta.
   const handleStartEvaluation = (item: Appointment) => {
     if (item.status !== 'CONCLUIDO') {
@@ -519,6 +546,7 @@ export default function App() {
               handleDeleteAppointment={handleDeleteAppointment}
               handleStartEvaluation={handleStartEvaluation}
               setCurrentScreen={setCurrentScreen}
+              handleViewHistory={handleViewHistory}
             />
           )}
 
