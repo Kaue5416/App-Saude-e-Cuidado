@@ -176,6 +176,8 @@ app.post('/api/usuarios/login', async (req, res) => {
 // Buscar dados do usuário autenticado
 app.get('/api/usuarios/perfil', autenticarToken, async (req, res) => {
   try {
+    console.log('ID recebido pelo token:', req.usuario.id);
+
     const result = await pool.query(
       `SELECT id, nome, email, telefone, role
        FROM usuarios
@@ -183,11 +185,17 @@ app.get('/api/usuarios/perfil', autenticarToken, async (req, res) => {
       [req.usuario.id]
     );
 
+    console.log('Usuários encontrados:', result.rows.length);
+
     if (result.rows.length === 0) {
+      console.log('Usuário não encontrado no banco:', req.usuario.id);
+
       return res.status(404).json({
         error: 'Usuário não encontrado.'
       });
     }
+
+    console.log('Perfil carregado:', result.rows[0].email);
 
     return res.json(result.rows[0]);
 
@@ -701,7 +709,10 @@ app.get('/api/consultas/usuario/:usuario_id', autenticarToken, async (req, res) 
           c.id,
           c.usuario_id,
           c.medico_id,
-          c.data_hora,
+          TO_TIMESTAMP(
+            c.data_consulta || ' ' || c.hora_consulta,
+            'YYYY-MM-DD HH24:MI'
+          ) AS data_hora,
           c.status,
           c.observacoes,
           m.nome AS medico_nome,
@@ -710,16 +721,16 @@ app.get('/api/consultas/usuario/:usuario_id', autenticarToken, async (req, res) 
           m.clinica,
           m.valor_consulta
        FROM consultas c
-       JOIN medicos m ON c.medico_id = m.id
+       INNER JOIN medicos m ON c.medico_id = m.id
        WHERE c.usuario_id = $1
-       ORDER BY c.data_hora DESC`,
+       ORDER BY data_hora DESC`,
       [usuario_id]
     );
 
     return res.json(result.rows);
 
-  } catch (err) {
-    console.error('Erro ao buscar consultas:', err);
+  } catch (erro) {
+    console.error('Erro ao buscar consultas:', erro);
 
     return res.status(500).json({
       error: 'Erro ao buscar consultas'
