@@ -318,90 +318,189 @@ app.get('/api/medicos/:medico_id/horarios', async (req, res) => {
   }
 });
 
-// 4. UC04 - Criar Novo Agendamento
+ // 4. UC04 - Criar Novo Agendamento
 app.post('/api/consultas', autenticarToken, async (req, res) => {
+  let client;
   try {
     const { usuario_id, medico_id, data_hora, observacoes } = req.body;
-    
+
     if (usuario_id !== req.usuario.id) {
       return res.status(403).json({
         error: 'Você não pode agendar consultas para outro usuário.'
       });
     }
-    const result = await pool.query(
+
+    client = await pool.connect();
+    await client.query('BEGIN');
+
+    const result = await client.query(
       `INSERT INTO consultas (usuario_id, medico_id, data_hora, observacoes)
        VALUES ($1, $2, $3, $4)
        RETURNING *`,
       [usuario_id, medico_id, data_hora, observacoes || null]
     );
-    return res.status(201).json(result.rows[0]);
+
+    const consulta = result.rows[0];
+
+    const medico = await client.query(
+      'SELECT nome FROM medicos WHERE id = $1',
+      [medico_id]
+    );
+
+    const nomeMedico = medico.rows[0]?.nome || 'o profissional';
+
+    await client.query(
+      `INSERT INTO notificacoes (usuario_id, titulo, mensagem)
+       VALUES ($1, $2, $3)`,
+      [
+        usuario_id,
+        'Consulta agendada',
+        `Sua consulta com ${nomeMedico} foi agendada com sucesso.`
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    return res.status(201).json(consulta);
+
   } catch (err) {
+    if (client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Erro ao desfazer transação:', rollbackError);
+      }
+    }
+
     console.error('Erro ao agendar consulta:', err);
-    return res.status(500).json({ error: 'Erro ao agendar consulta' });
+    return res.status(500).json({
+      error: 'Erro ao agendar consulta'
+    });
+
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 });
 
 // 5. UC05 - Reagendar Consulta
 app.put('/api/consultas/:id/reagendar', autenticarToken, async (req, res) => {
+  let client;
+
   try {
     const { id } = req.params;
     const { nova_data_hora } = req.body;
 
+    client = await pool.connect();
+    await client.query('BEGIN');
+
     // Verifica se a consulta pertence ao usuário autenticado
-    const consulta = await pool.query(
-      'SELECT id FROM consultas WHERE id = $1 AND usuario_id = $2',
+    const consulta = await client.query(
+      `SELECT id, usuario_id
+       FROM consultas
+       WHERE id = $1 AND usuario_id = $2`,
       [id, req.usuario.id]
     );
+
     if (consulta.rows.length === 0) {
+      await client.query('ROLLBACK');
+
       return res.status(404).json({
         error: 'Consulta não encontrada para este usuário.'
       });
     }
-    const result = await pool.query(
+
+    const result = await client.query(
       `UPDATE consultas
        SET data_hora = $1, status = 'REAGENDADO'
        WHERE id = $2
        RETURNING *`,
       [nova_data_hora, id]
     );
+
     if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Consulta não encontrada' });
+      await client.query('ROLLBACK');
+
+      return res.status(404).json({
+        error: 'Consulta não encontrada'
+      });
     }
+
+    // Cria uma notificação automática para o paciente
+    await client.query(
+      `INSERT INTO notificacoes (usuario_id, titulo, mensagem)
+       VALUES ($1, $2, $3)`,
+      [
+        consulta.rows[0].usuario_id,
+        'Consulta reagendada',
+        'Sua consulta foi reagendada com sucesso.'
+      ]
+    );
+
+    await client.query('COMMIT');
+
     return res.json(result.rows[0]);
+
   } catch (err) {
+    if (client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Erro ao desfazer transação:', rollbackError);
+      }
+    }
+
     console.error('Erro ao reagendar consulta:', err);
-    return res.status(500).json({ error: 'Erro ao reagendar consulta' });
+    return res.status(500).json({
+      error: 'Erro ao reagendar consulta'
+    });
+
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 });
 
 // Concluir consulta (somente o médico responsável)
 app.patch('/api/consultas/:id/concluir', autenticarToken, autorizarPerfil('MEDICO'), async (req, res) => {
+  let client;
+
   try {
     const { id } = req.params;
 
+    client = await pool.connect();
+    await client.query('BEGIN');
+
     // Verifica se a consulta pertence ao médico autenticado
-    const consulta = await pool.query(
-      `SELECT c.id, c.status
+    const consulta = await client.query(
+      `SELECT c.id, c.status, c.usuario_id
        FROM consultas c
        JOIN medicos m ON m.id = c.medico_id
        WHERE c.id = $1
-       AND m.usuario_id = $2`,
+       AND m.usuario_id = $2
+       FOR UPDATE OF c`,
       [id, req.usuario.id]
     );
 
     if (consulta.rows.length === 0) {
+      await client.query('ROLLBACK');
+
       return res.status(404).json({
         error: 'Consulta não encontrada para este médico.'
       });
     }
 
     if (['CANCELADO', 'CONCLUIDO'].includes(consulta.rows[0].status)) {
+      await client.query('ROLLBACK');
+
       return res.status(400).json({
         error: 'Esta consulta não pode ser concluída.'
       });
     }
 
-    const result = await pool.query(
+    const result = await client.query(
       `UPDATE consultas
        SET status = 'CONCLUIDO'
        WHERE id = $1
@@ -409,48 +508,123 @@ app.patch('/api/consultas/:id/concluir', autenticarToken, autorizarPerfil('MEDIC
       [id]
     );
 
+    // Cria uma notificação para o paciente
+    await client.query(
+      `INSERT INTO notificacoes (usuario_id, titulo, mensagem)
+       VALUES ($1, $2, $3)`,
+      [
+        consulta.rows[0].usuario_id,
+        'Consulta concluída',
+        'Sua consulta foi concluída pelo profissional.'
+      ]
+    );
+
+    await client.query('COMMIT');
+
     return res.json({
       message: 'Consulta concluída com sucesso.',
       consulta: result.rows[0]
     });
 
   } catch (err) {
+    if (client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Erro ao desfazer transação:', rollbackError);
+      }
+    }
+
     console.error('Erro ao concluir consulta:', err);
     return res.status(500).json({
       error: 'Erro ao concluir consulta.'
     });
+
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 });
 
 // 6. UC06 - Cancelar Consulta
 app.delete('/api/consultas/:id', autenticarToken, async (req, res) => {
+  let client;
+
   try {
     const { id } = req.params;
+
+    client = await pool.connect();
+    await client.query('BEGIN');
+
     // Verifica se a consulta pertence ao usuário autenticado
-    const consulta = await pool.query(
-      'SELECT id FROM consultas WHERE id = $1 AND usuario_id = $2',
+    const consulta = await client.query(
+      `SELECT id, usuario_id
+       FROM consultas
+       WHERE id = $1 AND usuario_id = $2`,
       [id, req.usuario.id]
     );
 
     if (consulta.rows.length === 0) {
+      await client.query('ROLLBACK');
+
       return res.status(404).json({
         error: 'Consulta não encontrada para este usuário.'
       });
     }
-    const result = await pool.query(
+
+    const result = await client.query(
       `UPDATE consultas
        SET status = 'CANCELADO'
        WHERE id = $1
        RETURNING *`,
       [id]
     );
+
     if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Consulta não encontrada' });
+      await client.query('ROLLBACK');
+
+      return res.status(404).json({
+        error: 'Consulta não encontrada'
+      });
     }
-    return res.json({ message: 'Consulta cancelada com sucesso', consulta: result.rows[0] });
+
+    // Cria uma notificação automática para o paciente
+    await client.query(
+      `INSERT INTO notificacoes (usuario_id, titulo, mensagem)
+       VALUES ($1, $2, $3)`,
+      [
+        consulta.rows[0].usuario_id,
+        'Consulta cancelada',
+        'Sua consulta foi cancelada com sucesso.'
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    return res.json({
+      message: 'Consulta cancelada com sucesso',
+      consulta: result.rows[0]
+    });
+
   } catch (err) {
+    if (client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Erro ao desfazer transação:', rollbackError);
+      }
+    }
+
     console.error('Erro ao cancelar consulta:', err);
-    return res.status(500).json({ error: 'Erro ao cancelar consulta' });
+    return res.status(500).json({
+      error: 'Erro ao cancelar consulta'
+    });
+
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 });
 
