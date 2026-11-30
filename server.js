@@ -568,74 +568,89 @@ app.post(
   }
 });
 
+
 app.post(
   '/api/prontuarios',
   autenticarToken,
   autorizarPerfil('MEDICO', 'ADMIN'),
   async (req, res) => {
-  const {
-    consulta_id,
-    profissional_nome,
-    resumo_atendimento,
-    prescricao_orientacoes
-  } = req.body;
+    const {
+      consulta_id,
+      resumo_atendimento,
+      prescricao_orientacoes
+    } = req.body;
 
-  // Verifica se os campos obrigatórios foram preenchidos
-  if (!consulta_id || !profissional_nome || !resumo_atendimento) {
-    return res.status(400).json({
-      error: 'Informe a consulta, o profissional e o resumo do atendimento.'
-    });
-  }
-
-  try {
-    // Verifica se a consulta existe e foi concluída
-    const consulta = await pool.query(
-      `SELECT id
-       FROM consultas
-       WHERE id = $1
-       AND status = 'CONCLUIDO'`,
-      [consulta_id]
-    );
-
-    if (consulta.rows.length === 0) {
-      return res.status(404).json({
-        error: 'Consulta não encontrada ou ainda não concluída.'
+    if (!consulta_id || !resumo_atendimento) {
+      return res.status(400).json({
+        error: 'Informe a consulta e o resumo do atendimento.'
       });
     }
 
-    // Registra o prontuário no banco de dados
-    const resultado = await pool.query(
-      `INSERT INTO prontuarios
-       (consulta_id, profissional_nome, resumo_atendimento, prescricao_orientacoes)
-       VALUES ($1, $2, $3, $4)
-       RETURNING *`,
-      [
-        consulta_id,
-        profissional_nome,
-        resumo_atendimento,
-        prescricao_orientacoes || null
-      ]
-    );
+    try {
+      // Verifica se a consulta foi concluída e pertence ao médico
+      let consulta;
 
-    return res.status(201).json({
-      message: 'Prontuário registrado com sucesso!',
-      prontuario: resultado.rows[0]
-    });
+      if (req.usuario.role === 'MEDICO') {
+        consulta = await pool.query(
+          `SELECT c.id, m.nome AS profissional_nome
+           FROM consultas c
+           JOIN medicos m ON m.id = c.medico_id
+           WHERE c.id = $1
+           AND c.status = 'CONCLUIDO'
+           AND m.usuario_id = $2`,
+          [consulta_id, req.usuario.id]
+        );
+      } else {
+        consulta = await pool.query(
+          `SELECT c.id, m.nome AS profissional_nome
+           FROM consultas c
+           JOIN medicos m ON m.id = c.medico_id
+           WHERE c.id = $1
+           AND c.status = 'CONCLUIDO'`,
+          [consulta_id]
+        );
+      }
 
-  } catch (error) {
-    if (error.code === '23505') {
-      return res.status(409).json({
-        error: 'Essa consulta já possui um prontuário.'
+      if (consulta.rows.length === 0) {
+        return res.status(404).json({
+          error: 'Consulta não encontrada, não concluída ou sem autorização.'
+        });
+      }
+
+      // Registra o prontuário usando o nome do profissional do banco
+      const resultado = await pool.query(
+        `INSERT INTO prontuarios
+         (consulta_id, profissional_nome, resumo_atendimento, prescricao_orientacoes)
+         VALUES ($1, $2, $3, $4)
+         RETURNING *`,
+        [
+          consulta_id,
+          consulta.rows[0].profissional_nome,
+          resumo_atendimento,
+          prescricao_orientacoes || null
+        ]
+      );
+
+      return res.status(201).json({
+        message: 'Prontuário registrado com sucesso!',
+        prontuario: resultado.rows[0]
+      });
+
+    } catch (error) {
+      if (error.code === '23505') {
+        return res.status(409).json({
+          error: 'Essa consulta já possui um prontuário.'
+        });
+      }
+
+      console.error('Erro ao registrar prontuário:', error);
+
+      return res.status(500).json({
+        error: 'Erro interno ao registrar prontuário.'
       });
     }
-
-    console.error('Erro ao registrar prontuário:', error);
-
-    return res.status(500).json({
-      error: 'Erro interno ao registrar prontuário.'
-    });
   }
-});
+);
 
 app.post(
   '/api/notificacoes',
