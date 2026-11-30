@@ -8,6 +8,7 @@ interface Props {
   handleDeleteAppointment: (id: string) => void;
   handleStartEvaluation: (item: Appointment) => void;
   setCurrentScreen: (screen: ScreenName) => void;
+  handleViewHistory: (consultaId: string) => void;
 }
 
 export const MeusAgendamentosScreen: React.FC<Props> = ({
@@ -16,6 +17,7 @@ export const MeusAgendamentosScreen: React.FC<Props> = ({
   handleDeleteAppointment,
   handleStartEvaluation,
   setCurrentScreen,
+  handleViewHistory,
 }) => {
   const [activeTab, setActiveTab] = useState<'ativas' | 'historico'>('ativas');
 
