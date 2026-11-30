@@ -255,7 +255,6 @@ app.get(
   }
 );
 
-
 app.get(
   '/api/medicos/perfil',
   autenticarToken,
