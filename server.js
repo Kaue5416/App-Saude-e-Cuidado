@@ -173,6 +173,33 @@ app.post('/api/usuarios/login', async (req, res) => {
   }
 });
 
+// Buscar dados do usuário autenticado
+app.get('/api/usuarios/perfil', autenticarToken, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, nome, email, telefone, role
+       FROM usuarios
+       WHERE id = $1`,
+      [req.usuario.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        error: 'Usuário não encontrado.'
+      });
+    }
+
+    return res.json(result.rows[0]);
+
+  } catch (err) {
+    console.error('Erro ao buscar usuário autenticado:', err);
+
+    return res.status(500).json({
+      error: 'Erro ao buscar dados do usuário.'
+    });
+  }
+});
+
  // UC02 e UC07 - Listar Médicos e Filtrar por Especialidade
 app.get('/api/medicos', async (req, res) => {
   try {
@@ -702,7 +729,7 @@ app.get('/api/consultas/usuario/:usuario_id', autenticarToken, async (req, res) 
 
 async function criarTabelasAutomaticamente() {
   try {
-    const schemaPath = path.join(__dirname, 'database', 'Schema.sql');
+    const schemaPath = path.join(__dirname, 'database', 'schema.sql');
     if (fs.existsSync(schemaPath)) {
       const sql = fs.readFileSync(schemaPath, 'utf8');
       await pool.query(sql);
