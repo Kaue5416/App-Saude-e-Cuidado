@@ -28,8 +28,6 @@ import { MedicoConsultasScreen } from './src/screens/MedicoConsultasScreen';
 import { MedicoPacientesScreen } from './src/screens/MedicoPacientesScreen';
 import { MedicoProntuariosScreen } from './src/screens/MedicoProntuariosScreen';
 import { MedicoPerfilScreen } from './src/screens/MedicoPerfilScreen';
-import { AdminHomeScreen } from './src/screens/AdminHomeScreen';
-import { AdminNotificacoesScreen } from './src/screens/AdminNotificacoesScreen';
 
 import {
   loginUsuario,
@@ -475,20 +473,6 @@ export default function App() {
             <MedicoHomeScreen
               userName={userName}
               consultas={consultasMedico}
-            />
-          )}
-
-          {currentScreen === 'AdminHome' && (
-            <AdminHomeScreen
-              userName={userName}
-              onSair={handleLogout}
-              onNotificacoes={() => setCurrentScreen('AdminNotificacoes')}
-            />
-          )}
-
-          {currentScreen === 'AdminNotificacoes' && (
-            <AdminNotificacoesScreen
-              voltar={() => setCurrentScreen('AdminHome')}
             />
           )}
 
