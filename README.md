@@ -19,7 +19,6 @@ O aplicativo também disponibiliza gerenciamento de perfil, incluindo seleção 
 ## Links do Projeto
 
 - **Protótipo no Figma:** [Acessar protótipo](https://www.figma.com/design/Syu9uPGxsuJKyZzWRMuDRa/S-C?node-id=0-1&t=pEZoB5x5PJ6EF7eT-1)
-- **Builds do aplicativo:** [Acessar builds](https://expo.dev/accounts/kaue_marinho/projects/App-SC/builds)
 
 ## Tecnologias Utilizadas
 
