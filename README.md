@@ -38,7 +38,6 @@ O banco de dados utiliza PostgreSQL e possui as seguintes tabelas:
 4. `avaliacoes` — armazena as avaliações realizadas pelos pacientes.
 5. `prontuarios` — armazena registros e orientações dos atendimentos.
 6. `notificacoes` — registra as notificações destinadas aos usuários.
-7. `historico_consultas` — registra as alterações de data e horário dos reagendamentos, mantendo os valores anteriores e novos.
 
 ## Casos de Uso e Endpoints da API
 
@@ -73,23 +72,6 @@ O banco de dados utiliza PostgreSQL e possui as seguintes tabelas:
   - `PATCH /api/notificacoes/:id/ler`
 - **UC13 — Conclusão de consulta:** permite registrar a conclusão de um atendimento.
   - `PATCH /api/consultas/:id/concluir`
-- **UC14 — Histórico de reagendamentos:** permite consultar as alterações realizadas em uma consulta, identificando a data e o horário anteriores e os novos.
-  - `GET /api/consultas/:id/historico`
-
-## Histórico de Reagendamentos
-
-Na Entrega 03, foi implementado o registro das alterações de agendamento.
-
-Quando uma consulta é reagendada, o sistema registra:
-
-- Identificação da consulta.
-- Identificação do usuário.
-- Data e horário anteriores.
-- Nova data e horário.
-- Tipo de alteração.
-- Data em que a alteração foi registrada.
-
-Essas informações são armazenadas na tabela `historico_consultas`
 
 ## Diagrama de Classes
 
@@ -232,7 +214,5 @@ npx expo start
 ## Considerações Finais
 
 O projeto S&C busca oferecer uma solução integrada para o gerenciamento de consultas médicas e veterinárias, reunindo funcionalidades de cadastro, autenticação, agendamento, reagendamento, cancelamento, avaliações, notificações e registros de atendimento.
-
-Na Entrega 03, foram ampliadas as funcionalidades do sistema e implementado o histórico de reagendamentos, permitindo armazenar e consultar as alterações realizadas nas consultas.
 
 A aplicação utiliza uma arquitetura integrada entre o aplicativo mobile, a API REST e o banco de dados PostgreSQL, garantindo a persistência das informações e o controle de acesso aos recursos do sistema.
